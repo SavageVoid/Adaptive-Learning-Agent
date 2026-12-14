@@ -508,10 +508,10 @@ def render_auth():
         render_html("""
         <div class="auth-head"><div class="eyebrow">Student portal</div>
         <div class="page-title">Sign in to continue</div>
-        <p class="page-lede">Use your student ID and password. New here? Create an account in seconds.</p></div>
+        <p class="page-lede">Use your student ID and password, or the admin username and password. New here? Create an account in seconds.</p></div>
         """)
 
-        sign_in_tab, register_tab, admin_tab = st.tabs(["Sign in", "Create account", "Admin"])
+        sign_in_tab, register_tab = st.tabs(["Sign in", "Create account"])
 
         with sign_in_tab:
             with st.form("sign_in", border=False):
@@ -522,6 +522,14 @@ def render_auth():
             if submitted:
                 if not student_id.strip() or not password:
                     st.error("Enter your student ID and password.")
+                elif api.verify_admin(student_id, password):
+                    # Admin credentials (ADMIN_USERNAME / ADMIN_PASSWORD) open the admin panel.
+                    st.session_state.admin = True
+                    flash("Signed in as admin", ":material/admin_panel_settings:")
+                    go("admin")
+                elif api.is_admin_username(student_id):
+                    st.error("Incorrect admin password." if settings.ADMIN_PASSWORD.strip() else
+                             "Admin sign-in is turned off. Set ADMIN_PASSWORD in .env or Streamlit secrets, then restart the app.")
                 else:
                     result = call(lambda: api.login_student(LoginRequest(student_id=student_id, password=password)))
                     if result:
@@ -549,22 +557,6 @@ def render_auth():
                         st.session_state.user = result["student"]
                         flash("Account created. Choose your first course.")
                         go("catalog")
-
-        with admin_tab:
-            if not settings.ADMIN_PASSWORD:
-                st.info("Admin sign-in is turned off. Set ADMIN_PASSWORD in .env or Streamlit secrets to enable it.")
-            else:
-                with st.form("admin_sign_in", border=False):
-                    admin_user = st.text_input("Admin username", key="adm_user")
-                    admin_password = st.text_input("Admin password", type="password", key="adm_pw")
-                    admin_submitted = st.form_submit_button("Open admin panel", type="primary", width="stretch")
-                if admin_submitted:
-                    if api.verify_admin(admin_user, admin_password):
-                        st.session_state.admin = True
-                        flash("Signed in as admin", ":material/admin_panel_settings:")
-                        go("admin")
-                    else:
-                        st.error("Incorrect admin username or password.")
 
         render_html('<div class="legal">Your progress is saved to your student ID and restored whenever you sign in.</div>')
 

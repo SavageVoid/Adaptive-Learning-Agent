@@ -204,7 +204,7 @@ ADMIN_PASSWORD=choose_a_strong_password
 # Optional: ADMIN_USERNAME=admin
 ```
 
-Open the **Admin** tab on the sign-in page. The panel shows students, attempts, average scores per course, daily activity and LLM usage, and has a switch to choose **LLM coach** or **rule-based advice only**. Admin sign-in stays disabled until `ADMIN_PASSWORD` is set.
+Put `.env` in the project root (next to `README.md`) and restart the app after changing it; on Streamlit Cloud add the same keys under **Settings → Secrets**. Then sign in on the normal sign-in form with the admin username and password. The panel shows students, attempts, average scores per course, daily activity and LLM usage, and has a switch to choose **LLM coach** or **rule-based advice only**. Admin sign-in stays disabled until `ADMIN_PASSWORD` is set.
 
 The coach uses Gemini Flash-Lite through Google's OpenAI-compatible API. It sends **one request per placement check and one per practice-set adaptation** (never one per topic). Answers are cached, requests are spaced at least 5 seconds apart, and a daily cap stored in MongoDB keeps usage well inside the free tier. Without a key, or if the LLM fails or the cap is reached, the agents fall back to their rule-based advice, so the app keeps working.
 

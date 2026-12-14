@@ -1,3 +1,5 @@
+from pathlib import Path
+
 from pydantic import field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -49,7 +51,8 @@ class Settings(BaseSettings):
             return cls.model_fields[info.field_name].default
 
     model_config = SettingsConfigDict(
-        env_file=".env",
+        # Absolute path: .env in the project root works wherever the app is started from.
+        env_file=str(Path(__file__).resolve().parents[3] / ".env"),
         env_file_encoding="utf-8",
         extra="ignore"
     )

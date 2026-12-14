@@ -143,6 +143,8 @@ def _strip_answers(questions):
 @router.post("/auth/register")
 def register_student(request: RegisterRequest):
     student_id = request.student_id.strip().upper()
+    if is_admin_username(student_id):
+        raise HTTPException(status_code=400, detail="That ID is reserved. Choose a different student ID.")
     existing = students_collection.find_one({"student_id": student_id})
 
     if existing and existing.get("password_hash"):
@@ -612,12 +614,17 @@ def get_career_report(student_id: str):
 
 def verify_admin(username, password):
     """Check admin credentials from settings. Disabled while ADMIN_PASSWORD is unset."""
-    expected = settings.ADMIN_PASSWORD
+    expected = settings.ADMIN_PASSWORD.strip()
     if not expected:
         return False
-    user_ok = hmac.compare_digest(str(username).strip().encode(), settings.ADMIN_USERNAME.encode())
+    user_ok = hmac.compare_digest(str(username).strip().lower().encode(),
+                                  settings.ADMIN_USERNAME.strip().lower().encode())
     pass_ok = hmac.compare_digest(str(password).encode(), expected.encode())
     return user_ok and pass_ok
+
+
+def is_admin_username(username):
+    return str(username).strip().lower() == settings.ADMIN_USERNAME.strip().lower()
 
 
 def admin_set_llm_mode(mode):

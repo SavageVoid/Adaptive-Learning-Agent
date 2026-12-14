@@ -198,3 +198,48 @@ def test_invalid_plan_is_returned_not_raised(planner, notes):
     report = {"topic_performance": [{"topic": "Loops", "score": "n/a"}], "weak_topics": ["Loops"], "strong_topics": []}
     plan = planner.create_learning_path(report, {"topic_materials": notes})
     assert plan["learning_path"][0]["topic"] == "Loops"
+
+
+# --------------------------------------------------------- admin sign-in
+
+@pytest.fixture
+def admin_settings(monkeypatch):
+    from backend.app.api import routes
+    monkeypatch.setattr(routes.settings, "ADMIN_USERNAME", "admin")
+    monkeypatch.setattr(routes.settings, "ADMIN_PASSWORD", "S3cret-admin ")  # trailing space as often typed in .env
+    return routes
+
+
+@pytest.mark.parametrize("username, password, ok", [
+    ("admin", "S3cret-admin", True),
+    (" Admin ", "S3cret-admin", True),   # the form upper-cases nothing, but users type either case
+    ("ADMIN", "S3cret-admin", True),
+    ("admin", "s3cret-admin", False),    # password stays case-sensitive
+    ("admin", "", False),
+    ("root", "S3cret-admin", False),
+])
+def test_admin_credentials(admin_settings, username, password, ok):
+    assert admin_settings.verify_admin(username, password) is ok
+
+
+def test_admin_disabled_without_password(admin_settings, monkeypatch):
+    monkeypatch.setattr(admin_settings.settings, "ADMIN_PASSWORD", "   ")
+    assert not admin_settings.verify_admin("admin", "")
+    assert not admin_settings.verify_admin("admin", "   ")
+
+
+def test_students_cannot_register_the_admin_username(admin_settings):
+    from fastapi import HTTPException
+    from backend.app.models.schemas import RegisterRequest
+
+    with pytest.raises(HTTPException) as error:
+        admin_settings.register_student(RegisterRequest(student_id="admin", name="X", password="secret12"))
+    assert error.value.status_code == 400
+
+
+def test_env_file_is_read_from_project_root():
+    from pathlib import Path
+    from backend.app.core.config import Settings
+
+    env_file = Path(Settings.model_config["env_file"])
+    assert env_file.is_absolute() and env_file.parent == Path(__file__).resolve().parents[1]
